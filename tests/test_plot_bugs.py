@@ -2,10 +2,12 @@
 
     PYTHONPATH=python python -m pytest tests/test_plot_bugs.py
 """
+from types import SimpleNamespace
 import matplotlib
 matplotlib.use('Agg')
 import pytest
 from graphviz import Digraph
+from breakdown.fragments_bar_chart import FragmensBarChart
 from breakdown.molecule_transition_graph import MoleculeTransitionGraph
 from breakdown.oxygen_fate_pie_chart import OxygenFatePieChart
 
@@ -54,3 +56,10 @@ def testFlowCharts(tmp_path, monkeypatch):
     assert len(sources) == 6
     for source in sources.values():
         assert source.index('shape=box') < source.index('[label=')
+
+
+def testBarChartCountsRuns(tmp_path):
+    chart = FragmensBarChart('x', str(tmp_path))
+    for final in (['C13H10', 'CO', 'CO'], ['C14H10O', 'CO']):
+        chart.addRun(SimpleNamespace(final=final))
+    assert chart.fragmentCounts == {'C13H10': 1, 'CO': 2, 'C14H10O': 1}

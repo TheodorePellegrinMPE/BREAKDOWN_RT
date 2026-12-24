@@ -2,7 +2,7 @@
 
 The computing of [BREAKDOWN](https://github.com/TheodorePellegrinMPE/BREAKDOWN), written in
 [Rattle](https://github.com/anthropics/rattle). It reads the same trajectories, takes the same commands and options,
-and writes the same files as version 0.2.0 of the Python program, byte for byte, except for the version and the time
+and writes the same files as version 0.2.1 of the Python program, byte for byte, except for the version and the time
 that the files record. Two commands are [only here](#commands-that-the-python-program-does-not-have). The README of the
 Python program explains the method and the output.
 

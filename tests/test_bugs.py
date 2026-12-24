@@ -139,3 +139,15 @@ def testKetenes(tmp_path, atoms, count):
     second = [near + [('H', 0, 9.8, 0)]]
     analysis = analyse(tmp_path, molText(first + second))[1][4]
     assert ('Ketene count: 1. ' in analysis) == bool(count), analysis
+
+
+@pytest.mark.parametrize('second', ['H', 'C'])
+def testRunWithTwoOfAFragmentCountsOnce(tmp_path, second):
+    # One run ends as C + H + H and the other as C + C + H, or both as the first
+    for name, last in [('a', 'H'), ('b', second)]:
+        (tmp_path / f'{name}.mol').write_text(molText([[('C', 0, 0, 0), ('H', 9, 0, 0), (last, 18, 0, 0)]]))
+    run('analysedemonfolder', tmp_path)
+    run('makechartsandstats', tmp_path, 'x', 'M', '-s', 2, '-e', 'C,H')
+    sections = json.loads((tmp_path / 'run_summary.json').read_text())['sections']
+    counts = sections['Number of runs at which each chemical fragment was present at the end.']
+    assert counts == {'C': 2, 'H': 2}

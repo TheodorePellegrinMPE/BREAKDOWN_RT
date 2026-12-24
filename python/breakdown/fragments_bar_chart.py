@@ -2,8 +2,8 @@ import matplotlib.pyplot as plt
 from breakdown.plot_style import savePdfAndPng, textStyle
 
 class FragmensBarChart:
-    """A class to create a bar chart showing the number of instances of each
-    fragment seen at the end of each simulation. All pieces including the
+    """A class to create a bar chart showing in how many runs each fragment is
+    present at the end. All pieces including the
     parent molecule are considered if they are present at the end.
 
     Attributes:
@@ -11,7 +11,7 @@ class FragmensBarChart:
         folder (str): The name of the folder in which the chart will be saved.
         chartTitle (str): The title to be printed at the top of the chart.
         fragmentCounts (dict): A dictionary with the names of fragments as its
-            keys and the count of each fragment as its values.
+            keys and the number of runs that end with it as its values.
     """
     
     def __init__(self, fileName, folder):
@@ -28,12 +28,13 @@ class FragmensBarChart:
 
     def addRun(self, run):
         """Increments the value of each fragment present at the end of a run in the fragmentCounts
-        dictionary, if the type is not a key yet it is added and set to one.
+        dictionary, if the type is not a key yet it is added and set to one. A run with two of the same
+        fragment counts once.
 
         Args:
             run (Run): The run, see run_log.
         """
-        for fragment in run.final:
+        for fragment in dict.fromkeys(run.final):
             if fragment in self.fragmentCounts:
                 self.fragmentCounts[fragment] += 1
             else:
@@ -52,7 +53,7 @@ class FragmensBarChart:
             plt.figure(figsize=(10, 5))
             plt.bar(fragmentNameList, fragmentCountList)
             plt.xlabel('Fragment', fontsize=12)
-            plt.ylabel('Count', fontsize=12)
+            plt.ylabel('Number of runs', fontsize=12)
             plt.title(self.chartTitle, fontsize=14)
             plt.xticks(rotation=90, fontsize=10)
             plt.yticks(fontsize=10)

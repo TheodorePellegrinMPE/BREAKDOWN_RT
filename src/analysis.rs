@@ -10,7 +10,7 @@ use crate::mol::{Sink, read_trajectory};
 use std::collections::HashMap;
 
 /// Written in the logs, so that they show which program made them.
-pub const VERSION: &str = "1.0.0-rattle";
+pub const VERSION: &str = "1.1.0-rattle";
 const MANY_FRAGMENTS_LIMIT: usize = 20;
 /// Raised when the same file and options give another result, as in the Python program. 2: hydrogens never have two
 /// bonds, C-S bonds form up to 1.99 A, --min_lifetime compares molecules, all ketenes are found.

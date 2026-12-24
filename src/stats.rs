@@ -350,7 +350,11 @@ impl<'a> Statistics<'a> {
         let mut counts: Vec<(String, usize)> = Vec::new();
         for run in self.runs {
             if let Some(end) = &run.end {
-                for formula in end {
+                for (i, formula) in end.iter().enumerate() {
+                    // A run with two of the same fragment counts once
+                    if end[..i].contains(formula) {
+                        continue;
+                    }
                     match counts.iter_mut().find(|item| item.0 == *formula) {
                         Some(item) => item.1 += 1,
                         None => counts.push((formula.clone(), 1)),
