@@ -5,10 +5,27 @@ use std::fs::File;
 use std::io::Read;
 
 const BUFFER: usize = 1 << 18;
+const HEADER: &[u8] = b" BOMD INFORMATION";
 
 /// What is done with every step: called with the atoms (atomic numbers), the step and its coordinates.
 pub trait Sink {
     fn frame(&mut self, atoms: &[u8], step: usize, xyz: &[f64]);
+
+    /// Whether `motion` has to be called, which takes more time to read.
+    fn wants_motion(&self) -> bool {
+        false
+    }
+
+    /// Called before `frame` with the rest of the step.
+    fn motion(&mut self, _motion: &Motion) {}
+}
+
+/// What a step has besides its coordinates.
+pub struct Motion {
+    /// The numbers after `BOMD INFORMATION`: potential, kinetic and total energy in hartree, the time in fs, and others.
+    pub header: Vec<f64>,
+    /// Of each atom the charge, and the velocity in angstrom per fs.
+    pub atoms: Vec<[f64; 4]>,
 }
 
 struct Parser<'a, S: Sink> {
@@ -25,6 +42,8 @@ struct Parser<'a, S: Sink> {
     order_changed: bool,
     /// Atom lines read while the number of atoms is unknown.
     loose: usize,
+    wants_motion: bool,
+    motion: Motion,
 }
 
 const POWERS: [f64; 16] =
@@ -254,12 +273,14 @@ impl<'a, S: Sink> Parser<'a, S> {
                 if let Some(xyz) = usual_line(data, at) {
                     let Some(end) = find_newline(data, at + USUAL_WIDTH) else { return Ok(at) };
                     let symbol = if data[at + 3] == b' ' { &data[at + 2..at + 3] } else { &data[at + 2..at + 4] };
+                    self.atom_motion(&data[at..end])?;
                     self.atom(symbol, xyz)?;
                     at = end + 1;
                     continue;
                 }
                 if let Some((symbol_end, xyz, after)) = self.simple_line(data, at) {
                     let Some(end) = find_newline(data, after) else { return Ok(at) };
+                    self.atom_motion(&data[at..end])?;
                     self.atom(&data[at + 2..symbol_end], xyz)?;
                     at = end + 1;
                     continue;
@@ -311,6 +332,9 @@ impl<'a, S: Sink> Parser<'a, S> {
     /// Any line, split at spaces, or into numbers and words if that fails.
     fn line(&mut self, line: &[u8]) -> Result<(), String> {
         if line.len() < 3 || line[0] != b' ' || line[1] != b' ' || !line[2].is_ascii_uppercase() {
+            if self.wants_motion && line.starts_with(HEADER) {
+                self.motion.header = words(&line[HEADER.len()..]).into_iter().map_while(number).collect();
+            }
             return Ok(());
         }
         let mut parts = words(line);
@@ -322,8 +346,35 @@ impl<'a, S: Sink> Parser<'a, S> {
             read = columns(&parts);
         }
         match read {
-            Some((symbol, xyz)) => self.atom(symbol, xyz),
+            Some((symbol, xyz)) => {
+                self.atom_motion(line)?;
+                self.atom(symbol, xyz)
+            }
             None => Err(format!("{} has a line that can't be read: {}", self.path, String::from_utf8_lossy(line))),
+        }
+    }
+
+    /// Reads the columns after the coordinates: the charge and the velocity.
+    fn atom_motion(&mut self, line: &[u8]) -> Result<(), String> {
+        if !self.wants_motion || self.size.is_none() {
+            return Ok(());
+        }
+        let read = |parts: &[&[u8]]| {
+            if parts.len() != 8 || !parts[0].iter().all(|c| c.is_ascii_alphabetic()) {
+                return None;
+            }
+            Some([number(parts[4])?, number(parts[5])?, number(parts[6])?, number(parts[7])?])
+        };
+        match read(&words(line)).or_else(|| read(&numbers_and_words(line))) {
+            Some(columns) => {
+                self.motion.atoms.push(columns);
+                Ok(())
+            }
+            None => Err(format!(
+                "{} has an atom without a charge and a velocity: {}",
+                self.path,
+                String::from_utf8_lossy(line)
+            )),
         }
     }
 
@@ -358,6 +409,11 @@ impl<'a, S: Sink> Parser<'a, S> {
         }
         self.filled += 1;
         if self.filled == size {
+            if self.wants_motion {
+                self.sink.motion(&self.motion);
+                self.motion.atoms.clear();
+                self.motion.header.clear();
+            }
             self.sink.frame(&self.atoms, self.steps, &self.xyz);
             self.steps += 1;
             self.filled = 0;
@@ -372,6 +428,7 @@ impl<'a, S: Sink> Parser<'a, S> {
 pub fn read_trajectory<S: Sink>(path: &str, size: Option<usize>, sink: &mut S) -> Result<Vec<u8>, String> {
     let failed = |error: std::io::Error| format!("{path}: {error}");
     let mut file = File::open(path).map_err(failed)?;
+    let wants_motion = sink.wants_motion();
     let mut parser = Parser {
         path,
         sink,
@@ -383,6 +440,8 @@ pub fn read_trajectory<S: Sink>(path: &str, size: Option<usize>, sink: &mut S) -
         steps: 0,
         order_changed: false,
         loose: 0,
+        wants_motion,
+        motion: Motion { header: Vec::new(), atoms: Vec::new() },
     };
     let mut buffer = vec![0u8; BUFFER];
     let mut held = 0;

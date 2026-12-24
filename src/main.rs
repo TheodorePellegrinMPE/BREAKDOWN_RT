@@ -4,6 +4,7 @@ mod analysis;
 mod bonds;
 mod canon;
 mod elements;
+mod energies;
 mod formula;
 mod frames;
 mod graph;
@@ -11,6 +12,7 @@ mod groups;
 mod json;
 mod mol;
 mod runs;
+mod sensitivity;
 mod sha1;
 mod stats;
 mod tables;
@@ -48,6 +50,20 @@ matchstates -d DIR -f 'A; B'     states that are the same in several folders
     -n, --names 'a; b'  --largest_fragment  -t, --top N  -o, --output_dir NAME
 
 makeenergiestable FOLDER         energies of the .out files as csv
+
+bondsensitivity FOLDER           repeats the analysis with several bond distances and shows which results change
+    --break_distances 2,2.5,3    break distances to compare (default: 2,2.25,2.5,2.75,3)
+    --formation_distances X,Y    formation distances to compare, with each of the break distances
+    -fd X  -bd X                 the reference (1.63 and 2.5), always one of the settings
+    -s, -ml, -j, -p              as for analysedemonfolder
+    -o, --output_dir DIR         where to write (default: FOLDER/bond_sensitivity)
+
+fragmentenergies FOLDER          energy, charge and vibrational temperature of the pieces when a molecule breaks
+    --separation X               the pieces are measured when they are this far apart, in angstrom (5)
+    --window N                   and for so many steps, or until they change (100)
+    -t, --time_per_step_fs X     default: read from the files
+    -s, -fd, -bd, -j, -p         as for analysedemonfolder
+    -o, --output_dir DIR         where to write (default: FOLDER/fragment_energies)
 ";
 
 /// Runs `work` for 0 to `count` on several threads, and gives the results in order.
@@ -263,6 +279,14 @@ fn analyse_one(given: &[String]) -> Result<(), String> {
     analyse_file(folder, name, &analysis_options(&arguments)?)
 }
 
+fn trajectories(folder: &str, pattern: &str) -> Result<Vec<String>, String> {
+    let names = runs::list_files(folder)?;
+    Ok(names
+        .into_iter()
+        .filter(|name| fits(name.as_bytes(), pattern.as_bytes()) && !name.contains("keep"))
+        .collect())
+}
+
 fn analyse_folder(given: &[String]) -> Result<(), String> {
     let arguments = Arguments::read(given, &ANALYSIS_SHORT, &["skip_existing", "no-skip_existing"])?;
     arguments.plain(&["FOLDER"])?;
@@ -270,14 +294,9 @@ fn analyse_folder(given: &[String]) -> Result<(), String> {
     let pattern = arguments.get("pattern").unwrap_or("*.mol");
     let options = analysis_options(&arguments)?;
     let jobs = arguments.number("jobs", processors())?;
-    let mut names = Vec::new();
-    for name in runs::list_files(folder)? {
-        if !fits(name.as_bytes(), pattern.as_bytes()) || name.contains("keep") {
-            continue;
-        }
-        if !arguments.has("skip_existing") || !exists(&log_path(folder, &name)) {
-            names.push(name);
-        }
+    let mut names = trajectories(folder, pattern)?;
+    if arguments.has("skip_existing") {
+        names.retain(|name| !exists(&log_path(folder, name)));
     }
     if names.is_empty() {
         println!("No files matching {pattern} to analyse in {folder}.");
@@ -401,6 +420,88 @@ fn match_states(given: &[String]) -> Result<(), String> {
     tables::match_states(&paths, &labels, arguments.has("largest_fragment"), arguments.number("top", 30)?, &output)
 }
 
+/// The files of a command that reads all trajectories of a folder.
+fn wanted_trajectories(arguments: &Arguments) -> Result<Vec<String>, String> {
+    arguments.plain(&["FOLDER"])?;
+    let folder = &arguments.plain[0];
+    let pattern = arguments.get("pattern").unwrap_or("*.mol");
+    let names = trajectories(folder, pattern)?;
+    if names.is_empty() { Err(format!("No files matching {pattern} in {folder}.")) } else { Ok(names) }
+}
+
+fn distances(arguments: &Arguments, name: &str) -> Result<Option<Vec<f64>>, String> {
+    let Some(text) = arguments.get(name) else { return Ok(None) };
+    let mut values = Vec::new();
+    for part in text.split(',') {
+        match part.trim().parse::<f64>() {
+            Ok(value) if value > 0.0 && value < 1000.0 => values.push(value),
+            _ => return Err(format!("--{name} must be a comma-separated list of positive distances.")),
+        }
+    }
+    Ok(Some(values))
+}
+
+fn bond_sensitivity(given: &[String]) -> Result<(), String> {
+    let short = [
+        ("-s", "molecule_size"),
+        ("-fd", "formation_distance"),
+        ("-bd", "break_distance"),
+        ("-ml", "min_lifetime"),
+        ("-j", "jobs"),
+        ("-p", "pattern"),
+        ("-o", "output_dir"),
+    ];
+    let arguments = Arguments::read(given, &short, &["break_distances", "formation_distances"])?;
+    let names = wanted_trajectories(&arguments)?;
+    let folder = &arguments.plain[0];
+    let standard = vec![2.0, 2.25, 2.5, 2.75, 3.0];
+    sensitivity::bond_sensitivity(&sensitivity::SensitivityOptions {
+        folder: folder.clone(),
+        names,
+        reference: analysis_options(&arguments)?,
+        formations: distances(&arguments, "formation_distances")?.unwrap_or_default(),
+        breakings: distances(&arguments, "break_distances")?.unwrap_or(standard),
+        jobs: arguments.number("jobs", processors())?,
+        output: arguments.get("output_dir").map_or_else(|| format!("{folder}/bond_sensitivity"), |text| text.to_string()),
+    })
+}
+
+fn fragment_energies(given: &[String]) -> Result<(), String> {
+    let short = [
+        ("-s", "molecule_size"),
+        ("-fd", "formation_distance"),
+        ("-bd", "break_distance"),
+        ("-j", "jobs"),
+        ("-p", "pattern"),
+        ("-t", "time_per_step_fs"),
+        ("-o", "output_dir"),
+    ];
+    let arguments = Arguments::read(given, &short, &["separation", "window"])?;
+    let names = wanted_trajectories(&arguments)?;
+    let folder = &arguments.plain[0];
+    let analysis = analysis_options(&arguments)?;
+    let separation = arguments.distance("separation", 5.0)?;
+    if separation <= analysis.breaking || separation <= analysis.formation {
+        return Err("--separation must be larger than the distances at which bonds form and break.".to_string());
+    }
+    let window = arguments.number("window", 100)?;
+    if window == 0 {
+        return Err("--window must be at least 1.".to_string());
+    }
+    let time_per_step_fs =
+        if arguments.has("time_per_step_fs") { Some(arguments.distance("time_per_step_fs", 5.0)?) } else { None };
+    energies::fragment_energies(&energies::EnergyOptions {
+        folder: folder.clone(),
+        names,
+        analysis,
+        separation,
+        window,
+        time_per_step_fs,
+        jobs: arguments.number("jobs", processors())?,
+        output: arguments.get("output_dir").map_or_else(|| format!("{folder}/fragment_energies"), |text| text.to_string()),
+    })
+}
+
 fn main() {
     let given: Vec<String> = std::env::args().skip(1).collect();
     let command = if given.is_empty() { "help" } else { given[0].as_str() };
@@ -410,6 +511,8 @@ fn main() {
         "analysedemonfolder" => analyse_folder(rest),
         "makechartsandstats" => statistics(rest),
         "extractframes" => extract(rest),
+        "bondsensitivity" => bond_sensitivity(rest),
+        "fragmentenergies" => fragment_energies(rest),
         "matchstates" => match_states(rest),
         "makeenergiestable" => match rest.len() {
             1 => tables::energies_table(&rest[0]),

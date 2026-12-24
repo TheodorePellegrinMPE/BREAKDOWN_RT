@@ -14,10 +14,12 @@ pub struct Element {{
     pub valences: &'static [i32],
     /// Whole number mass of the most common isotope.
     pub mass: u32,
+    /// Average mass in the isotopes found on earth, which deMon uses.
+    pub weight: f64,
 }}
 
 pub const ELEMENTS: [Element; 95] = [
-    Element {{ symbol: "*", radius: 0.0, valences: &[-1], mass: 0 }},"""
+    Element {{ symbol: "*", radius: 0.0, valences: &[-1], mass: 0, weight: 0.0 }},"""
 
 FOOTER = """];
 
@@ -38,5 +40,6 @@ for number in range(1, 95):
     symbol = table.GetElementSymbol(number)
     mass = NOMINAL_MASSES.get(symbol, round(table.GetMostCommonIsotopeMass(number)))
     print(f'    Element {{ symbol: "{symbol}", radius: {float(table.GetRcovalent(number))!r}, '
-          f'valences: &{list(table.GetValenceList(number))}, mass: {mass} }},')
+          f'valences: &{list(table.GetValenceList(number))}, mass: {mass}, '
+          f'weight: {float(table.GetAtomicWeight(number))!r} }},')
 print(FOOTER)

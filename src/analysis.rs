@@ -81,6 +81,31 @@ impl States {
         self.pairs(&self.previous)
     }
 
+    /// The number of the SMILES string at every step of the log. The log leaves out short visits, and stops when the
+    /// molecule is in many fragments.
+    pub fn take_steps(&mut self) -> Vec<u32> {
+        let mut steps = std::mem::take(&mut self.patterns);
+        // The same molecule can have several bond patterns, when equivalent atoms trade places
+        for step in 0..steps.len() {
+            steps[step] = self.smiles_of[steps[step] as usize];
+        }
+        if self.options.min_lifetime > 1 {
+            remove_short_lived(&mut steps, self.options.min_lifetime);
+        }
+        let many: Vec<bool> = self.smiles.iter().map(|text| has_many_fragments(text)).collect();
+        let mut fragmented_steps = 0;
+        for step in 0..steps.len() {
+            if many[steps[step] as usize] {
+                fragmented_steps += 1;
+            }
+            if fragmented_steps > MANY_FRAGMENTS_LIMIT {
+                steps.truncate(step + 1);
+                break;
+            }
+        }
+        steps
+    }
+
     fn add_pattern(&mut self, atoms: &[u8]) -> u32 {
         let graph = Graph::from_bonds(atoms, &self.pairs(&self.current));
         let text = String::from_utf8(canonical_smiles(&graph)).unwrap();
@@ -151,7 +176,7 @@ fn has_many_fragments(smiles: &str) -> bool {
     smiles.split('.').filter(|part| has_carbon(part)).count() > 3
 }
 
-fn event_between(before: usize, after: usize) -> &'static str {
+pub fn event_between(before: usize, after: usize) -> &'static str {
     if after > before {
         "Fragmentation"
     } else if after < before {
@@ -159,6 +184,17 @@ fn event_between(before: usize, after: usize) -> &'static str {
     } else {
         "Isomerization"
     }
+}
+
+/// Formulas of the fragments in a SMILES string, the biggest first.
+pub fn final_molecules(smiles: &str, elements: Option<&[String]>) -> Result<Vec<String>, String> {
+    let mut parts: Vec<&str> = smiles.split('.').collect();
+    parts.sort_by(|a, b| count_letters(b).cmp(&count_letters(a)));
+    let mut formulas = Vec::new();
+    for part in parts {
+        formulas.push(Fragment::new(part)?.formula(elements));
+    }
+    Ok(formulas)
 }
 
 /// The log of one trajectory.
@@ -178,14 +214,7 @@ pub fn run_log(path: &str, file_name: &str, options: &Options) -> Result<Vec<u8>
             );
         }
     }
-    let mut steps = std::mem::take(&mut states.patterns);
-    // The same molecule can have several bond patterns, when equivalent atoms trade places
-    for step in 0..steps.len() {
-        steps[step] = states.smiles_of[steps[step] as usize];
-    }
-    if options.min_lifetime > 1 {
-        remove_short_lived(&mut steps, options.min_lifetime);
-    }
+    let steps = states.take_steps();
 
     let settings = vec![
         ("break_distance".to_string(), Json::Float(options.breaking)),
@@ -198,12 +227,10 @@ pub fn run_log(path: &str, file_name: &str, options: &Options) -> Result<Vec<u8>
     ];
 
     let smiles = &states.smiles;
-    let many: Vec<bool> = smiles.iter().map(|text| has_many_fragments(text)).collect();
     let dots: Vec<usize> = smiles.iter().map(|text| text.bytes().filter(|&c| c == b'.').count()).collect();
     let mut analyses: Vec<Option<String>> = vec![None; smiles.len()];
     let mut log = Vec::with_capacity(steps.len() * (40 + smiles[0].len()));
     log.extend_from_slice(format!("In file: {file_name} \nSettings: {}\n", Json::Map(settings).compact()).as_bytes());
-    let mut fragmented_steps = 0;
     let mut counter = Counter::new();
     let mut last = 0;
     for step in 0..steps.len() {
@@ -227,19 +254,8 @@ pub fn run_log(path: &str, file_name: &str, options: &Options) -> Result<Vec<u8>
             log.push(b'\n');
         }
         last = state;
-        if many[state] {
-            fragmented_steps += 1;
-        }
-        if fragmented_steps > MANY_FRAGMENTS_LIMIT {
-            break;
-        }
     }
-    let mut parts: Vec<&str> = smiles[last].split('.').collect();
-    parts.sort_by(|a, b| count_letters(b).cmp(&count_letters(a)));
-    let mut formulas = Vec::new();
-    for part in parts {
-        formulas.push(Fragment::new(part)?.formula(Some(&elements)));
-    }
+    let formulas = final_molecules(&smiles[last], Some(&elements))?;
     log.extend_from_slice(b"Final molecules present: ");
     log.extend_from_slice(formulas.join(", ").as_bytes());
     Ok(log)

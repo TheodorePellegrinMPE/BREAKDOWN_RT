@@ -132,13 +132,20 @@ pub fn match_states(folders: &[String], labels: &[String], largest: bool, top: u
         }
         table.push(line);
     }
+    print_table(&table);
+    println!("Saved {path}.");
+    Ok(())
+}
+
+/// Prints rows with aligned columns.
+pub fn print_table(table: &[Vec<String>]) {
     let mut widths = vec![0; table[0].len()];
-    for line in &table {
+    for line in table {
         for i in 0..line.len() {
             widths[i] = widths[i].max(line[i].chars().count());
         }
     }
-    for line in &table {
+    for line in table {
         let mut out = String::new();
         for i in 0..line.len() {
             if i > 0 {
@@ -151,7 +158,13 @@ pub fn match_states(folders: &[String], labels: &[String], largest: bool, top: u
         }
         println!("{}", out.trim_end());
     }
-    println!("Saved {path}.");
+}
+
+/// Writes rows as csv and says so.
+pub fn write_table(path: &str, table: &[Vec<String>]) -> Result<(), String> {
+    let text: String = table.iter().map(|line| csv_line(line)).collect();
+    std::fs::write(path, text).map_err(|error| format!("{path}: {error}"))?;
+    println!("Saved {path}");
     Ok(())
 }
 

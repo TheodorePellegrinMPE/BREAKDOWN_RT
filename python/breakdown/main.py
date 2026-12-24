@@ -470,5 +470,82 @@ def makeReport(folder, max_states):
         raise click.ClickException(str(error))
 
 
+def trajectoryOptions(function):
+    """Options shared by the commands that read all .mol files of a folder but write no logs."""
+    options = [
+        click.option("--formation_distance", "-fd", default=1.63, type=float,
+                     help="Distance at which a bond forms, in angstrom."),
+        click.option("--break_distance", "-bd", default=2.5, type=float,
+                     help="Distance at which a bond breaks, in angstrom."),
+        click.option("--molecule_size", "-s", default=None, type=int,
+                     help="Number of atoms per step. Read from the file if not given."),
+        click.option("--pattern", "-p", default="*.mol", type=str, help="Which files to read."),
+        click.option("--jobs", "-j", default=None, type=int, help="Files at the same time, one per processor by default."),
+        click.option("--output_dir", "-o", default=None, type=str, help="Where to write."),
+    ]
+    for item in reversed(options):
+        function = item(function)
+    return function
+
+
+@main_group.command()
+@click.argument("folder")
+@click.option("--break_distances", default="2,2.25,2.5,2.75,3", type=str,
+              help="Comma-separated break distances to compare.")
+@click.option("--formation_distances", default=None, type=str,
+              help="Comma-separated formation distances, each is combined with every break distance.")
+@click.option("--min_lifetime", "-ml", default=1, type=int, help="Number of steps a state must last to be reported.")
+@trajectoryOptions
+def bondSensitivity(folder, break_distances, formation_distances, min_lifetime, formation_distance, break_distance,
+                    molecule_size, pattern, jobs, output_dir):
+    """Repeat the analysis of a folder with several bond distances and show which results change.
+
+    The other settings are compared with --formation_distance and --break_distance. Writes tables and a plot to
+    FOLDER/bond_sensitivity, the logs in FOLDER stay as they are.
+    """
+    from breakdown.sensitivity_chart import plotSensitivity
+    output_dir = output_dir or os.path.join(folder, 'bond_sensitivity')
+    try:
+        click.echo(runEngine('bondsensitivity', folder, *option('break_distances', break_distances),
+                             *option('formation_distances', formation_distances), *option('min_lifetime', min_lifetime),
+                             *option('formation_distance', formation_distance), *option('break_distance', break_distance),
+                             *option('molecule_size', molecule_size), *option('pattern', pattern), *option('jobs', jobs),
+                             *option('output_dir', output_dir)), nl=False)
+    except ValueError as error:
+        raise click.ClickException(str(error))
+    path = plotSensitivity(output_dir)
+    if path:
+        reportPlot(path)
+
+
+@main_group.command()
+@click.argument("folder")
+@click.option("--separation", default=5.0, type=float,
+              help="The pieces are measured when they are this far apart, in angstrom.")
+@click.option("--window", default=100, type=int, help="Number of steps to average over.")
+@click.option("--time_per_step_fs", "-t", default=None, type=float,
+              help="Simulated time between steps, in femtoseconds. Read from the files if not given.")
+@trajectoryOptions
+def fragmentEnergies(folder, separation, window, time_per_step_fs, formation_distance, break_distance, molecule_size,
+                     pattern, jobs, output_dir):
+    """Measure the energy released when a molecule breaks, and the rotation, vibration and charge of the pieces.
+
+    Uses the velocities in the .mol files. Writes tables and a plot to FOLDER/fragment_energies.
+    """
+    from breakdown.fragment_energy_chart import plotEnergyRelease
+    output_dir = output_dir or os.path.join(folder, 'fragment_energies')
+    try:
+        click.echo(runEngine('fragmentenergies', folder, *option('separation', separation), *option('window', window),
+                             *option('time_per_step_fs', time_per_step_fs),
+                             *option('formation_distance', formation_distance), *option('break_distance', break_distance),
+                             *option('molecule_size', molecule_size), *option('pattern', pattern), *option('jobs', jobs),
+                             *option('output_dir', output_dir)), nl=False)
+    except ValueError as error:
+        raise click.ClickException(str(error))
+    path = plotEnergyRelease(output_dir)
+    if path:
+        reportPlot(path)
+
+
 if __name__ == "__main__":
     main_group()
