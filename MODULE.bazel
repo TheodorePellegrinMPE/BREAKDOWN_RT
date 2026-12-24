@@ -1,0 +1,9 @@
+"""Only for a proof of memory safety: `bazel build //:breakdown`. Without one, use build.sh."""
+
+module(name = "breakdown")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../../rattle-toolchain/rattle",  # .bazelrc has this path too.
+)

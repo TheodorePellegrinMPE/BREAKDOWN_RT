@@ -1,0 +1,183 @@
+{
+ "sizes": {
+  "2-5-cyclohexadiene-1-thione_10ev_traj7.mol": 16141614,
+  "9-anthracenecarboxylic_acid_15ev_traj7.mol": 30983098,
+  "C12H8_A_12ev_traj7.mol": 117802356,
+  "anthracene_15ev_traj7.mol": 27802780,
+  "dibenzopdioxin_20ev_traj7.mol": 25682568,
+  "fluorene_25ev_traj7.mol": 26742674,
+  "phenanthrene_15ev_traj7.mol": 27802780,
+  "phenol_5ev_traj7.mol": 16141614,
+  "thiophenol_10ev_traj7.mol": 16141614
+ },
+ "programs": {
+  "python": {
+   "files": {
+    "2-5-cyclohexadiene-1-thione_10ev_traj7.mol": {
+     "wall": 0.8190302610018989,
+     "cpu": 2.5733989999999998
+    },
+    "9-anthracenecarboxylic_acid_15ev_traj7.mol": {
+     "wall": 1.2254737280018162,
+     "cpu": 2.9994539999999983
+    },
+    "C12H8_A_12ev_traj7.mol": {
+     "wall": 2.829253832998802,
+     "cpu": 4.593734000000001
+    },
+    "anthracene_15ev_traj7.mol": {
+     "wall": 1.101618706001318,
+     "cpu": 2.8712239999999953
+    },
+    "dibenzopdioxin_20ev_traj7.mol": {
+     "wall": 1.0127668950008228,
+     "cpu": 2.751429000000001
+    },
+    "fluorene_25ev_traj7.mol": {
+     "wall": 1.1407514259917662,
+     "cpu": 2.925903000000024
+    },
+    "phenanthrene_15ev_traj7.mol": {
+     "wall": 1.0787406460003695,
+     "cpu": 2.8492009999999937
+    },
+    "phenol_5ev_traj7.mol": {
+     "wall": 0.8528145129967015,
+     "cpu": 2.637847000000008
+    },
+    "thiophenol_10ev_traj7.mol": {
+     "wall": 0.8628492800053209,
+     "cpu": 2.645573999999975
+    }
+   },
+   "folder_j1": {
+    "wall": 6.25717284300481,
+    "cpu": 8.043146999999996
+   },
+   "folder_j4": {
+    "wall": 3.7389777149946894,
+    "cpu": 10.932970999999995
+   },
+   "folder_j22": {
+    "wall": 3.6670009109948296,
+    "cpu": 12.375836000000021
+   },
+   "statistics": {
+    "wall": 3.0791730170021765,
+    "cpu": 4.827282999999966
+   }
+  },
+  "rust": {
+   "files": {
+    "2-5-cyclohexadiene-1-thione_10ev_traj7.mol": {
+     "wall": 0.009443543996894732,
+     "cpu": 0.009100000000060504
+    },
+    "9-anthracenecarboxylic_acid_15ev_traj7.mol": {
+     "wall": 0.022159877989906818,
+     "cpu": 0.02181399999994227
+    },
+    "C12H8_A_12ev_traj7.mol": {
+     "wall": 0.08758580700668972,
+     "cpu": 0.08718799999998339
+    },
+    "anthracene_15ev_traj7.mol": {
+     "wall": 0.019223453011363745,
+     "cpu": 0.018941999999988468
+    },
+    "dibenzopdioxin_20ev_traj7.mol": {
+     "wall": 0.01807885098969564,
+     "cpu": 0.017898000000101888
+    },
+    "fluorene_25ev_traj7.mol": {
+     "wall": 0.02159068000037223,
+     "cpu": 0.021464000000001704
+    },
+    "phenanthrene_15ev_traj7.mol": {
+     "wall": 0.020277956005884334,
+     "cpu": 0.020046999999962622
+    },
+    "phenol_5ev_traj7.mol": {
+     "wall": 0.011130056009278633,
+     "cpu": 0.010913999999935697
+    },
+    "thiophenol_10ev_traj7.mol": {
+     "wall": 0.011191423996933736,
+     "cpu": 0.010845999999929745
+    }
+   },
+   "folder_j1": {
+    "wall": 0.21526956399611663,
+    "cpu": 0.2150549999999427
+   },
+   "folder_j4": {
+    "wall": 0.10967836099734996,
+    "cpu": 0.2636199999999107
+   },
+   "folder_j22": {
+    "wall": 0.10769311699550599,
+    "cpu": 0.29820499999999583
+   },
+   "statistics": {
+    "wall": 0.08546595201187301,
+    "cpu": 0.16222799999989945
+   }
+  },
+  "rattle": {
+   "files": {
+    "2-5-cyclohexadiene-1-thione_10ev_traj7.mol": {
+     "wall": 0.01136452799255494,
+     "cpu": 0.011051999999956763
+    },
+    "9-anthracenecarboxylic_acid_15ev_traj7.mol": {
+     "wall": 0.02341172999877017,
+     "cpu": 0.023092000000090707
+    },
+    "C12H8_A_12ev_traj7.mol": {
+     "wall": 0.08975924599508289,
+     "cpu": 0.08894699999999034
+    },
+    "anthracene_15ev_traj7.mol": {
+     "wall": 0.020010943000670522,
+     "cpu": 0.019752999999909093
+    },
+    "dibenzopdioxin_20ev_traj7.mol": {
+     "wall": 0.018154077988583595,
+     "cpu": 0.017862999999998408
+    },
+    "fluorene_25ev_traj7.mol": {
+     "wall": 0.021739397998317145,
+     "cpu": 0.021486000000088268
+    },
+    "phenanthrene_15ev_traj7.mol": {
+     "wall": 0.020180446008453146,
+     "cpu": 0.01992099999989705
+    },
+    "phenol_5ev_traj7.mol": {
+     "wall": 0.010492057001101784,
+     "cpu": 0.01022400000009327
+    },
+    "thiophenol_10ev_traj7.mol": {
+     "wall": 0.00983171199914068,
+     "cpu": 0.009564000000004569
+    }
+   },
+   "folder_j1": {
+    "wall": 0.21595681400503963,
+    "cpu": 0.2148409999999572
+   },
+   "folder_j4": {
+    "wall": 0.10763037099968642,
+    "cpu": 0.2780069999999313
+   },
+   "folder_j22": {
+    "wall": 0.10903813199547585,
+    "cpu": 0.33840100000004725
+   },
+   "statistics": {
+    "wall": 0.07583849999355152,
+    "cpu": 0.17972700000004238
+   }
+  }
+ }
+}
